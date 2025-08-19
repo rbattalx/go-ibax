@@ -1,0 +1,135 @@
+<!doctype html>
+<html>
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<title>Hikvision Camera App</title>
+	<style>
+		body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; margin: 24px; }
+		.container { max-width: 960px; margin: 0 auto; }
+		.row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+		button { padding: 8px 12px; }
+		label { display: block; font-weight: 600; margin-top: 12px; }
+		input { padding: 6px 8px; width: 100%; }
+		.card { border: 1px solid #ddd; border-radius: 8px; padding: 12px; margin-bottom: 16px; }
+	</style>
+</head>
+<body>
+	<div class="container">
+		<h1>Hikvision Camera</h1>
+		<div class="card">
+			<h3>Config</h3>
+			<div class="row">
+				<div style="flex: 2 1 240px;">
+					<label>Host</label>
+					<input id="host" placeholder="192.168.1.64" />
+				</div>
+				<div style="flex: 1 1 160px;">
+					<label>User</label>
+					<input id="user" placeholder="admin" />
+				</div>
+				<div style="flex: 1 1 160px;">
+					<label>Password</label>
+					<input id="pass" type="password" placeholder="••••••" />
+				</div>
+			</div>
+			<div class="row">
+				<div style="flex: 1 1 120px;">
+					<label>Channel</label>
+					<input id="channel" value="101" />
+				</div>
+				<div style="flex: 1 1 120px;">
+					<label>PTZ Channel</label>
+					<input id="ptz_channel" value="1" />
+				</div>
+				<div style="flex: 1 1 120px;">
+					<label>HTTPS</label>
+					<input id="use_https" type="checkbox" />
+				</div>
+				<div style="flex: 1 1 120px;">
+					<label>HTTP Port</label>
+					<input id="http_port" placeholder="(optional)" />
+				</div>
+			</div>
+			<div class="row">
+				<button onclick="saveConfig()">Save Config</button>
+				<button onclick="startStream()">Start Stream</button>
+				<button onclick="stopStream()">Stop Stream</button>
+				<button onclick="snapshot()">Snapshot</button>
+			</div>
+		</div>
+
+		<div class="card">
+			<h3>Live</h3>
+			<video id="video" controls autoplay muted style="width: 100%; max-height: 480px; background: #000"></video>
+		</div>
+
+		<div class="card">
+			<h3>PTZ</h3>
+			<div class="row">
+				<button onclick="ptz(-0.5,0,0)">◀️ Left</button>
+				<button onclick="ptz(0.5,0,0)">Right ▶️</button>
+				<button onclick="ptz(0,-0.5,0)">⬆️ Up</button>
+				<button onclick="ptz(0,0.5,0)">Down ⬇️</button>
+				<button onclick="ptz(0,0,0.5)">Zoom +</button>
+				<button onclick="ptz(0,0,-0.5)">Zoom -</button>
+				<button onclick="ptzStop()">Stop</button>
+			</div>
+		</div>
+	</div>
+
+	<script>
+	async function saveConfig() {
+		const body = {
+			host: document.getElementById('host').value,
+			username: document.getElementById('user').value,
+			password: document.getElementById('pass').value,
+			channel: document.getElementById('channel').value || '101',
+			ptz_channel: document.getElementById('ptz_channel').value || '1',
+			use_https: document.getElementById('use_https').checked,
+			http_port: document.getElementById('http_port').value ? parseInt(document.getElementById('http_port').value) : null,
+		};
+		await fetch('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+		alert('Config saved');
+	}
+
+	async function startStream() {
+		const res = await fetch('/api/stream/start', { method: 'POST' });
+		const data = await res.json();
+		if (data.playlist) {
+			const video = document.getElementById('video');
+			if (Hls.isSupported()) {
+				const hls = new Hls();
+				hls.loadSource(data.playlist);
+				hls.attachMedia(video);
+			} else {
+				video.src = data.playlist;
+			}
+		}
+	}
+
+	async function stopStream() {
+		await fetch('/api/stream/stop', { method: 'POST' });
+		const video = document.getElementById('video');
+		video.pause();
+		video.removeAttribute('src');
+		video.load();
+	}
+
+	async function snapshot() {
+		const res = await fetch('/api/snapshot');
+		const blob = await res.blob();
+		const url = URL.createObjectURL(blob);
+		window.open(url, '_blank');
+	}
+
+	async function ptz(pan, tilt, zoom) {
+		await fetch('/api/ptz', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pan, tilt, zoom }) });
+	}
+	async function ptzStop() {
+		await fetch('/api/ptz/stop', { method: 'POST' });
+	}
+	</script>
+	<script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+</body>
+</html>
