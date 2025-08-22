@@ -1,0 +1,21 @@
+@import "tailwindcss";
+@plugin "daisyui";
+
+/* Base styles */
+:root {
+	--container-padding: 1rem;
+}
+
+html, body, #root {
+	height: 100%;
+}
+
+body {
+	@apply bg-base-200 text-base-content;
+}
+
+.container {
+	@apply max-w-6xl mx-auto px-4 sm:px-6 lg:px-8;
+	padding-left: var(--container-padding);
+	padding-right: var(--container-padding);
+}
